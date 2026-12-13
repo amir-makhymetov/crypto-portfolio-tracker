@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { getAll } from './storage.js';
 
 export async function router(req, res) {
+    const url = new URL(req.url, 'http://localhost');
     if (req.method === 'GET' && req.url === '/') {
         const html = await readFile('./public/index.html', 'utf8');
 
@@ -31,18 +32,60 @@ export async function router(req, res) {
     res.end(js)
     }
 
-    else if (req.method === 'GET' && req.url === '/api/coins') {
-
+    else if (req.method === 'GET' && url.pathname === '/api/coins') {
     const coins = await getAll();
-
+    const symbol = url.searchParams.get('symbol');
+    let result = coins;
+    if (symbol !== null) {
+        result = coins.filter(c => c.symbol === symbol);
+    }
     res.writeHead(200, {
         'Content-Type': 'application/json'
     });
+    res.end(JSON.stringify(result));
+    }
 
-    res.end(JSON.stringify(coins));
-}
+    else if (req.method === 'GET' && url.pathname.startsWith('/api/coins/')) {
+    const id = url.pathname.split('/')[3];
+    const coins = await getAll();
+    const coin = coins.find(c => String(c.id) === id);
+
+        if (coin === undefined) {
+            res.writeHead(404, {
+                'Content-Type': 'application/json'
+            });
+
+            res.end(JSON.stringify({
+                error: 'Coin not found'
+            }));
+        }
+        else {
+            res.writeHead(200, {
+                'Content-Type': 'application/json'
+            });
+
+            res.end(JSON.stringify(coin));
+        }
+    }
+
     else {
-        res.writeHead(404);
-        res.end('Not found');
+        if (url.pathname.startsWith('/api/')) {
+            res.writeHead(404, {
+                'Content-Type': 'application/json'
+            });
+
+            res.end(JSON.stringify({
+                error: 'Not found'
+            }));
+        }
+        else {
+            res.writeHead(404, {
+                'Content-Type': 'text/html'
+            });
+
+            res.end('<h1>404 - Not Found</h1>');
+        }
     }
 }
+
+    
