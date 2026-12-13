@@ -1,5 +1,7 @@
+
 import { readFile } from 'node:fs/promises';
 import { getAll } from './storage.js';
+import { handleCreateCoin } from './coinController.js';
 
 export async function router(req, res) {
     const url = new URL(req.url, 'http://localhost');
@@ -45,7 +47,7 @@ export async function router(req, res) {
     res.end(JSON.stringify(result));
     }
 
-    else if (req.method === 'GET' && url.pathname.startsWith('/api/coins/') && url.pathname.split('/').length === 4) { 
+    else if (req.method === 'GET' && url.pathname.startsWith('/api/coins/') && url.pathname.split('/').length === 4) {
     const id = url.pathname.split('/')[3];
     const coins = await getAll();
     const coin = coins.find(c => String(c.id) === id);
@@ -68,6 +70,10 @@ export async function router(req, res) {
         }
     }
 
+    else if (req.method === 'POST' && url.pathname === '/api/coins') {
+        return await handleCreateCoin(req, res);
+    }
+
     else {
         if (url.pathname.startsWith('/api/')) {
             res.writeHead(404, {
@@ -87,5 +93,3 @@ export async function router(req, res) {
         }
     }
 }
-
-    
