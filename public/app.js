@@ -11,7 +11,6 @@ const errorBox = document.getElementById('errorBox');
 const statusBox = document.getElementById('statusBox');
 const submitBtn = document.getElementById('submitBtn');
 
-let allCoins = [];
 
 function showError(message) {
   statusBox.classList.add('hidden');
@@ -84,24 +83,6 @@ function renderCoins(coins) {
       `;
     })
     .join('');
-}
-
-function applyClientFilter(coins) {
-  const q = filterQuery.value.trim().toLowerCase();
-  const activeMode = filterActive.value;
-
-  return coins.filter((coin) => {
-    const matchesText =
-      !q ||
-      String(coin.name || '').toLowerCase().includes(q) ||
-      String(coin.symbol || '').toLowerCase().includes(q) ||
-      String(coin.category || '').toLowerCase().includes(q);
-
-    const matchesActive =
-      activeMode === 'all' || String(Boolean(coin.isActive)) === activeMode;
-
-    return matchesText && matchesActive;
-  });
 }
 
 async function fetchCoins() {
