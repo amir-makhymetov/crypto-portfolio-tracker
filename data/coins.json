@@ -1,82 +1,92 @@
 [
-    {
-        "id": 1,
-        "name": "Bitcoin",
-        "symbol": "BTC",
-        "category": "Store of Value",
-        "price": 95000,
-        "purchasePrice": 85000,
-        "quantity": 0.05,
-        "active": true
-    },
-    {
-        "id": 2,
-        "name": "Ethereum",
-        "symbol": "ETH",
-        "category": "Layer 1",
-        "price": 3200,
-        "purchasePrice": 2800,
-        "quantity": 0.75,
-        "active": true
-    },
-    {
-        "id": 3,
-        "name": "Solana",
-        "symbol": "SOL",
-        "category": "Layer 1",
-        "price": 200,
-        "purchasePrice": 180,
-        "quantity": 6,
-        "active": true
-    },
-    {
-        "id": 4,
-        "name": "XRP",
-        "symbol": "XRP",
-        "category": "Payments",
-        "price": 2.1,
-        "purchasePrice": 1.8,
-        "quantity": 250,
-        "active": true
-    },
-    {
-        "id": 5,
-        "name": "Cardano",
-        "symbol": "ADA",
-        "category": "Layer 1",
-        "price": 0.8,
-        "purchasePrice": 0.95,
-        "quantity": 400,
-        "active": true
-    },
-    {
-        "id": 6,
-        "name": "Dogecoin",
-        "symbol": "DOGE",
-        "category": "Meme",
-        "price": 0.25,
-        "purchasePrice": 0.3,
-        "quantity": 1000,
-        "active": false
-    },
-    {
-        "id": 7,
-        "name": "BNB",
-        "symbol": "BNB",
-        "category": "Exchange Token",
-        "price": 650,
-        "purchasePrice": 600,
-        "quantity": 1.5,
-        "active": true
-    },
-    {
-        "id": 8,
-        "name": "Avalanche",
-        "symbol": "AVAX",
-        "category": "Layer 1",
-        "price": 36,
-        "purchasePrice": 40,
-        "quantity": 12,
-        "active": true
-    }
+  {
+    "id": 1,
+    "name": "Bitcoin",
+    "symbol": "BTC",
+    "category": "Store of Value",
+    "price": 95000,
+    "purchasePrice": 85000,
+    "quantity": 0.05,
+    "isActive": true
+  },
+  {
+    "id": 2,
+    "name": "Ethereum",
+    "symbol": "ETH",
+    "category": "Layer 1",
+    "price": 3200,
+    "purchasePrice": 2800,
+    "quantity": 0.75,
+    "isActive": true
+  },
+  {
+    "id": 3,
+    "name": "Solana",
+    "symbol": "SOL",
+    "category": "Layer 1",
+    "price": 200,
+    "purchasePrice": 180,
+    "quantity": 6,
+    "isActive": true
+  },
+  {
+    "id": 4,
+    "name": "XRP",
+    "symbol": "XRP",
+    "category": "Payments",
+    "price": 2.1,
+    "purchasePrice": 1.8,
+    "quantity": 250,
+    "isActive": true
+  },
+  {
+    "id": 5,
+    "name": "Cardano",
+    "symbol": "ADA",
+    "category": "Layer 1",
+    "price": 0.8,
+    "purchasePrice": 0.95,
+    "quantity": 400,
+    "isActive": true
+  },
+  {
+    "id": 6,
+    "name": "Dogecoin",
+    "symbol": "DOGE",
+    "category": "Meme",
+    "price": 0.25,
+    "purchasePrice": 0.3,
+    "quantity": 1000,
+    "isActive": false
+  },
+  {
+    "id": 7,
+    "name": "BNB",
+    "symbol": "BNB",
+    "category": "Exchange Token",
+    "price": 650,
+    "purchasePrice": 600,
+    "quantity": 1.5,
+    "isActive": true
+  },
+  {
+    "id": 8,
+    "name": "Avalanche",
+    "symbol": "AVAX",
+    "category": "Layer 1",
+    "price": 36,
+    "purchasePrice": 40,
+    "quantity": 12,
+    "isActive": true
+  },
+  {
+    "id": 9,
+    "name": "Chainlink",
+    "symbol": "LINK",
+    "category": "Oracle",
+    "price": 22,
+    "purchasePrice": 18,
+    "quantity": 10,
+    "isActive": true
+  }
 ]
