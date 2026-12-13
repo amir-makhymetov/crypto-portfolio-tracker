@@ -19,7 +19,7 @@
         <input
           type="text"
           id="filterQuery"
-          placeholder="Search by name or symbol (e.g., BTC, Ethereum)..."
+          placeholder="Search by name, symbol, or category (e.g., BTC, Layer 1)..."
         />
         <select id="filterActive">
           <option value="all">All positions</option>
@@ -41,6 +41,16 @@
         <div class="field">
           <label for="symbolInput">Symbol</label>
           <input type="text" id="symbolInput" name="symbol" placeholder="SOL" required />
+        </div>
+
+        <div class="field">
+          <label for="categoryInput">Category</label>
+          <input
+            type="text"
+            id="categoryInput"
+            name="category"
+            placeholder="Layer 1"
+          />
         </div>
 
         <div class="field">
@@ -66,6 +76,18 @@
             min="0"
             placeholder="150"
             required
+          />
+        </div>
+
+        <div class="field">
+          <label for="priceInput">Price ($)</label>
+          <input
+            type="number"
+            id="priceInput"
+            name="price"
+            step="any"
+            min="0"
+            placeholder="165"
           />
         </div>
 
@@ -96,8 +118,10 @@
               <th>ID</th>
               <th>Coin</th>
               <th>Symbol</th>
+              <th>Category</th>
               <th>Quantity</th>
               <th>Purchase Price</th>
+              <th>Price ($)</th>
               <th>Total ($)</th>
               <th>Status</th>
             </tr>

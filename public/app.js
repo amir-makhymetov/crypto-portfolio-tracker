@@ -47,7 +47,7 @@ function renderCoins(coins) {
   if (!coins.length) {
     coinsTableBody.innerHTML = `
       <tr>
-        <td colspan="7" class="muted">No coins match the selected filter.</td>
+        <td colspan="9" class="muted">No coins match the selected filter.</td>
       </tr>
     `;
     return;
@@ -55,9 +55,14 @@ function renderCoins(coins) {
 
   coinsTableBody.innerHTML = coins
     .map((coin) => {
+      const category = String(coin.category || '').trim() || '—';
       const qty = Number(coin.quantity) || 0;
-      const price = Number(coin.purchasePrice) || 0;
-      const total = qty * price;
+      const purchasePrice = Number(coin.purchasePrice) || 0;
+      const rawPrice = coin.price ?? coin.currentPrice;
+      const price = rawPrice !== undefined && rawPrice !== null && rawPrice !== ''
+        ? Number(rawPrice) || 0
+        : purchasePrice;
+      const total = qty * (rawPrice !== undefined && rawPrice !== null && rawPrice !== '' ? price : purchasePrice);
       const active = Boolean(coin.isActive);
 
       return `
@@ -65,7 +70,9 @@ function renderCoins(coins) {
           <td>${escapeHtml(coin.id)}</td>
           <td>${escapeHtml(coin.name)}</td>
           <td><strong>${escapeHtml(coin.symbol)}</strong></td>
+          <td>${escapeHtml(category)}</td>
           <td>${escapeHtml(qty)}</td>
+          <td>$${escapeHtml(purchasePrice.toLocaleString('en-US'))}</td>
           <td>$${escapeHtml(price.toLocaleString('en-US'))}</td>
           <td>$${escapeHtml(total.toLocaleString('en-US', { maximumFractionDigits: 2 }))}</td>
           <td>
@@ -87,7 +94,8 @@ function applyClientFilter(coins) {
     const matchesText =
       !q ||
       String(coin.name || '').toLowerCase().includes(q) ||
-      String(coin.symbol || '').toLowerCase().includes(q);
+      String(coin.symbol || '').toLowerCase().includes(q) ||
+      String(coin.category || '').toLowerCase().includes(q);
 
     const matchesActive =
       activeMode === 'all' || String(Boolean(coin.isActive)) === activeMode;
@@ -138,11 +146,17 @@ coinForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   clearMessages();
 
+  const categoryVal = document.getElementById('categoryInput').value.trim();
+  const priceRaw = document.getElementById('priceInput').value.trim();
+  const purchasePriceVal = Number(document.getElementById('purchasePriceInput').value);
+
   const payload = {
     name: document.getElementById('nameInput').value.trim(),
     symbol: document.getElementById('symbolInput').value.trim().toUpperCase(),
+    category: categoryVal,
     quantity: Number(document.getElementById('quantityInput').value),
-    purchasePrice: Number(document.getElementById('purchasePriceInput').value),
+    purchasePrice: purchasePriceVal,
+    price: priceRaw === '' ? purchasePriceVal : Number(priceRaw),
     isActive: document.getElementById('isActiveInput').checked,
   };
 
