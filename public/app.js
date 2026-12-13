@@ -210,5 +210,3 @@ resetFilterBtn.addEventListener('click', () => {
 });
 
 fetchCoins();
-
-fetchCoins();
