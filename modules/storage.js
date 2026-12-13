@@ -72,7 +72,7 @@ export async function create(data) {
             price: data.price,
             purchasePrice: data.purchasePrice,
             quantity: data.quantity,
-            active: data.active
+            isActive: data.isActive
         };
 
         coins.push(newCoin);

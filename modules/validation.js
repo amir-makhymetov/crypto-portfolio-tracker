@@ -47,8 +47,8 @@ export function validateCoin(data) {
         return 'Quantity must be a positive number';
     }
 
-    if (typeof data.active !== 'boolean') {
-        return 'Active must be a boolean';
+    if (typeof data.isActive !== 'boolean') {
+        return 'isActive must be a boolean';
     }
 
     return null;
