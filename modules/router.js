@@ -1,94 +1,134 @@
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import { getAll, getById } from './storage.js';
+import { getAll } from './storage.js';
 import { handleCreateCoin } from './coinController.js';
-import { HttpError, sendJson } from './errors.js';
-
-const STATIC_FILES = {
-    '/': { file: '../public/index.html', type: 'text/html; charset=utf-8' },
-    '/style.css': { file: '../public/style.css', type: 'text/css; charset=utf-8' },
-    '/app.js': { file: '../public/app.js', type: 'text/javascript; charset=utf-8' }
-};
-
-const ID_ROUTE = /^\/api\/coins\/([^/]+)$/;
-
-function methodNotAllowed(req, allowed) {
-    throw new HttpError(
-        405,
-        `Method ${req.method} not allowed`,
-        { Allow: allowed.join(', ') }
-    );
-}
 
 export async function router(req, res) {
     const url = new URL(req.url, 'http://localhost');
-    const { pathname } = url;
+    // HTML
+    if (req.method === 'GET' && url.pathname === '/') {
+        const html = await readFile('./public/index.html', 'utf8');
+        res.writeHead(200, {
+            'Content-Type': 'text/html'
+        });
 
-    // Static files
-    const staticFile = STATIC_FILES[pathname];
-    if (staticFile) {
-        if (req.method !== 'GET') {
-            methodNotAllowed(req, ['GET']);
+        res.end(html);
+    }
+    // CSS
+    else if (req.method === 'GET' && url.pathname === '/style.css') {
+        const css = await readFile('./public/style.css', 'utf8');
+        res.writeHead(200, {
+            'Content-Type': 'text/css'
+        });
+
+        res.end(css);
+    }
+    // JavaScript
+    else if (req.method === 'GET' && url.pathname === '/app.js') {
+        const js = await readFile('./public/app.js', 'utf8');
+
+        res.writeHead(200, {
+            'Content-Type': 'text/javascript'
+        });
+        res.end(js);
+    }
+    // GET all coins and filtering
+    else if (req.method === 'GET' && url.pathname === '/api/coins') {
+        const coins = await getAll();
+        const symbol = url.searchParams.get('symbol');
+        const isActive = url.searchParams.get('isActive');
+        let result = coins;
+        if (symbol !== null) {
+            result = result.filter(c =>
+                c.symbol.toUpperCase() === symbol.toUpperCase()
+            );
         }
+        if (isActive !== null) {
+            result = result.filter(c =>
+                String(c.isActive) === isActive
+            );
+        }
+        res.writeHead(200, {
+            'Content-Type': 'application/json'
+        });
 
-        const filePath = fileURLToPath(new URL(staticFile.file, import.meta.url));
-        const content = await readFile(filePath);
+        res.end(JSON.stringify(result));
+    }
+    // GET coin by ID
+    else if (req.method === 'GET' &&
+        url.pathname.startsWith('/api/coins/') &&
+        url.pathname.split('/').length === 4 &&
+        url.pathname.split('/')[3] !== '') {
+        const id = url.pathname.split('/')[3];
+        const coins = await getAll();
+        const coin = coins.find(c => String(c.id) === id);
 
-        res.writeHead(200, { 'Content-Type': staticFile.type });
-        return res.end(content);
+        if (coin === undefined) {
+            res.writeHead(404, {
+                'Content-Type': 'application/json'
+            });
+
+            res.end(JSON.stringify({
+                error: 'Coin not found'
+            }));
+        }
+        else {
+            res.writeHead(200, {
+                'Content-Type': 'application/json'
+            });
+
+            res.end(JSON.stringify(coin));
+        }
     }
 
-    // /api/coins
-    if (pathname === '/api/coins') {
-        if (req.method === 'GET') {
-            let result = await getAll();
-
-            const symbol = url.searchParams.get('symbol');
-            const isActive = url.searchParams.get('isActive');
-
-            if (symbol !== null) {
-                result = result.filter(c =>
-                    c.symbol.toUpperCase() === symbol.toUpperCase()
-                );
-            }
-
-            if (isActive !== null) {
-                result = result.filter(c => String(c.isActive) === isActive);
-            }
-
-            return sendJson(res, 200, result);
-        }
-
-        if (req.method === 'POST') {
-            return handleCreateCoin(req, res);
-        }
-
-        methodNotAllowed(req, ['GET', 'POST']);
+    // POST new coin
+    else if (req.method === 'POST' && url.pathname === '/api/coins') {
+        await handleCreateCoin(req, res);
     }
 
-    // /api/coins/:id
-    const idMatch = pathname.match(ID_ROUTE);
-    if (idMatch) {
-        if (req.method !== 'GET') {
-            methodNotAllowed(req, ['GET']);
-        }
+    // 405 Method Not Allowed
+    else if (url.pathname === '/api/coins') {
+        res.writeHead(405, {
+            'Content-Type': 'application/json',
+            'Allow': 'GET, POST'
+        });
 
-        const id = idMatch[1];
-        const coin = await getById(id);
-
-        if (coin === null) {
-            throw new HttpError(404, `Coin with id ${id} not found`);
-        }
-
-        return sendJson(res, 200, coin);
+        res.end(JSON.stringify({
+            error: 'Method not allowed'
+        }));
     }
 
-    // Unknown API path -> JSON 404
-    if (pathname.startsWith('/api')) {
-        throw new HttpError(404, `Route ${pathname} not found`);
-    }
+    else if ((url.pathname.startsWith('/api/coins/') &&
+        url.pathname.split('/').length === 4 &&
+        url.pathname.split('/')[3] !== '') ||
+        url.pathname === '/' ||
+        url.pathname === '/style.css' ||
+        url.pathname === '/app.js') {
 
-    // Unknown other path -> HTML 404
-    res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end('<h1>404 - Not Found</h1>');
+        res.writeHead(405, {
+            'Content-Type': 'application/json',
+            'Allow': 'GET'
+        });
+
+        res.end(JSON.stringify({
+            error: 'Method not allowed'
+        }));
+    }
+    // 404 Not Found
+    else {
+        if (url.pathname.startsWith('/api')) {
+            res.writeHead(404, {
+                'Content-Type': 'application/json'
+            });
+            res.end(JSON.stringify({
+                error: 'Not found'
+            }));
+        }
+        else {
+            res.writeHead(404, {
+                'Content-Type': 'text/html'
+            });
+
+            res.end('<h1>404 - Not Found</h1>');
+        }
+    }
 }
