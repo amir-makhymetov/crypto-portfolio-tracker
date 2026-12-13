@@ -45,7 +45,7 @@ export async function router(req, res) {
     res.end(JSON.stringify(result));
     }
 
-    else if (req.method === 'GET' && url.pathname.startsWith('/api/coins/')) {
+    else if (req.method === 'GET' && url.pathname.startsWith('/api/coins/') && url.pathname.split('/').length === 4) { 
     const id = url.pathname.split('/')[3];
     const coins = await getAll();
     const coin = coins.find(c => String(c.id) === id);
