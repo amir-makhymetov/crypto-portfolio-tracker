@@ -1,0 +1,18 @@
+[
+    {
+        "id": 1,
+        "name": "Bitcoin",
+        "symbol": "BTC",
+        "quantity": 0.05,
+        "purchasePrice": 90000,
+        "isActive": true
+    },
+    {
+        "id": 2,
+        "name": "Ethereum",
+        "symbol": "ETH",
+        "quantity": 2,
+        "purchasePrice": 3000,
+        "isActive": true
+    }
+]
