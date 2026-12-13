@@ -134,7 +134,7 @@ async function fetchCoins() {
     }
 
     allCoins = data;
-    renderCoins(applyClientFilter(allCoins));
+    renderCoins(allCoins);
   } catch (err) {
     showError(`Could not connect to the server: ${err.message}`);
   } finally {
@@ -196,17 +196,19 @@ coinForm.addEventListener('submit', async (event) => {
 });
 
 filterQuery.addEventListener('input', () => {
-  renderCoins(applyClientFilter(allCoins));
+    fetchCoins();
 });
 
 filterActive.addEventListener('change', () => {
-  renderCoins(applyClientFilter(allCoins));
+    fetchCoins();
 });
 
 resetFilterBtn.addEventListener('click', () => {
-  filterQuery.value = '';
-  filterActive.value = 'all';
-  renderCoins(applyClientFilter(allCoins));
+    filterQuery.value = '';
+    filterActive.value = 'all';
+    fetchCoins();
 });
+
+fetchCoins();
 
 fetchCoins();

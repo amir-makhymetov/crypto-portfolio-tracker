@@ -70,26 +70,30 @@ export async function router(req, res) {
         }
     }
 
-    else if (req.method === 'POST' && url.pathname === '/api/coins') {
-        return await handleCreateCoin(req, res);
+    else if (req.method === 'GET' && url.pathname === '/api/coins') {
+    const coins = await getAll();
+
+    const symbol = url.searchParams.get('symbol');
+    const isActive = url.searchParams.get('isActive');
+
+    let result = coins;
+
+    if (symbol !== null) {
+        result = result.filter(c =>
+            c.symbol.toUpperCase() === symbol.toUpperCase()
+        );
     }
 
-    else {
-        if (url.pathname.startsWith('/api/')) {
-            res.writeHead(404, {
-                'Content-Type': 'application/json'
-            });
+    if (isActive !== null) {
+        result = result.filter(c =>
+            String(c.isActive) === isActive
+        );
+    }
 
-            res.end(JSON.stringify({
-                error: 'Not found'
-            }));
-        }
-        else {
-            res.writeHead(404, {
-                'Content-Type': 'text/html'
-            });
+    res.writeHead(200, {
+        'Content-Type': 'application/json'
+    });
 
-            res.end('<h1>404 - Not Found</h1>');
-        }
+    res.end(JSON.stringify(result));
     }
 }
