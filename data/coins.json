@@ -88,5 +88,115 @@
     "purchasePrice": 18,
     "quantity": 10,
     "isActive": true
+  },
+  {
+    "id": 10,
+    "name": "Algorand",
+    "symbol": "ALGO",
+    "category": "Layer 1",
+    "price": 0.35,
+    "purchasePrice": 0.4,
+    "quantity": 1500,
+    "isActive": true
+  },
+  {
+    "id": 11,
+    "name": "Litecoin",
+    "symbol": "LTC",
+    "category": "Payments",
+    "price": 105,
+    "purchasePrice": 90,
+    "quantity": 4,
+    "isActive": true
+  },
+  {
+    "id": 12,
+    "name": "Toncoin",
+    "symbol": "TON",
+    "category": "Layer 1",
+    "price": 5.2,
+    "purchasePrice": 4.8,
+    "quantity": 80,
+    "isActive": true
+  },
+  {
+    "id": 13,
+    "name": "TRON",
+    "symbol": "TRX",
+    "category": "Layer 1",
+    "price": 0.28,
+    "purchasePrice": 0.22,
+    "quantity": 2000,
+    "isActive": true
+  },
+  {
+    "id": 14,
+    "name": "Shiba Inu",
+    "symbol": "SHIB",
+    "category": "Meme",
+    "price": 0.000025,
+    "purchasePrice": 0.00002,
+    "quantity": 20000000,
+    "isActive": false
+  },
+  {
+    "id": 15,
+    "name": "Polygon",
+    "symbol": "POL",
+    "category": "Layer 2",
+    "price": 0.55,
+    "purchasePrice": 0.6,
+    "quantity": 700,
+    "isActive": true
+  },
+  {
+    "id": 16,
+    "name": "Uniswap",
+    "symbol": "UNI",
+    "category": "DeFi",
+    "price": 12,
+    "purchasePrice": 9.5,
+    "quantity": 30,
+    "isActive": true
+  },
+  {
+    "id": 17,
+    "name": "Stellar",
+    "symbol": "XLM",
+    "category": "Payments",
+    "price": 0.4,
+    "purchasePrice": 0.35,
+    "quantity": 1200,
+    "isActive": true
+  },
+  {
+    "id": 18,
+    "name": "Cosmos",
+    "symbol": "ATOM",
+    "category": "Layer 0",
+    "price": 8,
+    "purchasePrice": 9,
+    "quantity": 45,
+    "isActive": true
+  },
+  {
+    "id": 19,
+    "name": "NEAR Protocol",
+    "symbol": "NEAR",
+    "category": "Layer 1",
+    "price": 5.5,
+    "purchasePrice": 4.9,
+    "quantity": 60,
+    "isActive": true
+  },
+  {
+    "id": 20,
+    "name": "Aave",
+    "symbol": "AAVE",
+    "category": "DeFi",
+    "price": 310,
+    "purchasePrice": 260,
+    "quantity": 2.5,
+    "isActive": true
   }
 ]
