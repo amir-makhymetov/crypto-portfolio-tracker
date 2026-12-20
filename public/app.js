@@ -128,12 +128,14 @@ async function fetchCoins() {
       return;
     }
 
-    if (!Array.isArray(data)) {
+    const coins = Array.isArray(data) ? data : data?.items;
+
+    if (!Array.isArray(coins)) {
       showError('Server returned an unexpected coins list format.');
       return;
     }
 
-    allCoins = data;
+    allCoins = coins;
     renderCoins(applyClientFilter(allCoins));
   } catch (err) {
     showError(`Could not connect to the server: ${err.message}`);

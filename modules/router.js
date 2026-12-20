@@ -1,95 +1,38 @@
+import { Router } from 'express';
+import { getById } from './storage.js';
+import { handleGetCoins, handleCreateCoin } from './coinController.js';
+import {
+  validateCoinQuery,
+  validateCoinBody,
+  validateCoinId,
+} from './validation.js';
+import { AppError, methodNotAllowed } from './errors.js';
 
-import { readFile } from 'node:fs/promises';
-import { getAll } from './storage.js';
-import { handleCreateCoin } from './coinController.js';
+const router = Router();
 
-export async function router(req, res) {
-    const url = new URL(req.url, 'http://localhost');
-    if (req.method === 'GET' && req.url === '/') {
-        const html = await readFile('./public/index.html', 'utf8');
+// Список монет с валидацией query и поиском/фильтром/сортировкой/пагинацией
+router.get('/coins', validateCoinQuery, handleGetCoins);
 
-        res.writeHead(200, {
-            'Content-Type': 'text/html'
-        });
+// Создание монеты с валидацией тела запроса
+router.post('/coins', validateCoinBody, handleCreateCoin);
 
-        res.end(html);
+// Запрещённые методы для /api/coins
+router.all('/coins', methodNotAllowed(['GET', 'POST']));
+
+// Получение одной монеты по ID
+router.get('/coins/:id', validateCoinId, async (req, res, next) => {
+  try {
+    const coin = await getById(req.params.id);
+    if (!coin) {
+      return next(new AppError(404, 'Coin not found'));
     }
+    return res.status(200).json(coin);
+  } catch (error) {
+    return next(error);
+  }
+});
 
-    else if (req.method === 'GET' && req.url === '/style.css') {
+// Запрещённые методы для /api/coins/:id
+router.all('/coins/:id', methodNotAllowed(['GET']));
 
-    const css = await readFile('./public/style.css', 'utf8');
-
-    res.writeHead(200, {
-        'Content-Type': 'text/css'
-    });
-
-    res.end(css);
-    }
-
-    else if (req.method === 'GET' && req.url === '/app.js'){
-        const js = await readFile('./public/app.js', 'utf8');
-        res.writeHead(200,{
-            'Content-Type':'text/javascript'
-        });
-    res.end(js)
-    }
-
-    else if (req.method === 'GET' && url.pathname === '/api/coins') {
-    const coins = await getAll();
-    const symbol = url.searchParams.get('symbol');
-    let result = coins;
-    if (symbol !== null) {
-        result = coins.filter(c => c.symbol === symbol);
-    }
-    res.writeHead(200, {
-        'Content-Type': 'application/json'
-    });
-    res.end(JSON.stringify(result));
-    }
-
-    else if (req.method === 'GET' && url.pathname.startsWith('/api/coins/') && url.pathname.split('/').length === 4) {
-    const id = url.pathname.split('/')[3];
-    const coins = await getAll();
-    const coin = coins.find(c => String(c.id) === id);
-
-        if (coin === undefined) {
-            res.writeHead(404, {
-                'Content-Type': 'application/json'
-            });
-
-            res.end(JSON.stringify({
-                error: 'Coin not found'
-            }));
-        }
-        else {
-            res.writeHead(200, {
-                'Content-Type': 'application/json'
-            });
-
-            res.end(JSON.stringify(coin));
-        }
-    }
-
-    else if (req.method === 'POST' && url.pathname === '/api/coins') {
-        return await handleCreateCoin(req, res);
-    }
-
-    else {
-        if (url.pathname.startsWith('/api/')) {
-            res.writeHead(404, {
-                'Content-Type': 'application/json'
-            });
-
-            res.end(JSON.stringify({
-                error: 'Not found'
-            }));
-        }
-        else {
-            res.writeHead(404, {
-                'Content-Type': 'text/html'
-            });
-
-            res.end('<h1>404 - Not Found</h1>');
-        }
-    }
-}
+export default router;
