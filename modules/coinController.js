@@ -1,56 +1,79 @@
-import * as coinService from '../services/coinService.js';
+import { getAll, create } from './storage.js';
+import { AppError } from './errors.js';
 
-// GET /api/coins
-export async function getAll(req, res) {
-    const result = await coinService.getAllCoins(req.query);
-
-    res.status(200).json(result);
+function sendJson(res, status, data) {
+  res.status(status).json(data);
 }
 
-// GET /api/coins/:id
-export async function getById(req, res) {
-    const coin = await coinService.getCoinById(req.params.id);
+function applyCoinQuery(coins, query = {}) {
+  const {
+    q = '',
+    isActive = null,
+    sort = 'name',
+    order = 'asc',
+    page = 1,
+    limit = 10,
+  } = query;
 
-    res.status(200).json(coin);
+  let list = Array.isArray(coins) ? coins : [];
+
+  // 1. Поиск по названию и символу
+  if (q) {
+    list = list.filter((coin) => {
+      const name = String(coin.name || '').toLowerCase();
+      const symbol = String(coin.symbol || '').toLowerCase();
+      return name.includes(q) || symbol.includes(q);
+    });
+  }
+
+  // 2. Фильтрация по активности
+  if (isActive !== null) {
+    list = list.filter((coin) => Boolean(coin.isActive) === isActive);
+  }
+
+  // 3. Сортировка по цене или названию
+  const direction = order === 'desc' ? -1 : 1;
+  list = [...list].sort((a, b) => {
+    if (sort === 'price') {
+      return (Number(a.price || 0) - Number(b.price || 0)) * direction;
+    }
+    return String(a.name || '').localeCompare(String(b.name || '')) * direction;
+  });
+
+  // 4. Пагинация
+  const total = list.length;
+  const start = (page - 1) * limit;
+  const items = list.slice(start, start + limit);
+
+  return { items, page, limit, total };
 }
 
-// POST /api/coins
-export async function create(req, res) {
-    const coin = await coinService.createCoin(req.body);
-
-    res.status(201).json(coin);
+export async function handleGetCoins(req, res, next) {
+  try {
+    const coins = await getAll();
+    const result = applyCoinQuery(coins, req.coinQuery);
+    return sendJson(res, 200, result);
+  } catch (error) {
+    return next(error);
+  }
 }
 
-// PUT /api/coins/:id
-export async function update(req, res) {
-    const coin = await coinService.updateCoin(
-        req.params.id,
-        req.body
+export async function handleCreateCoin(req, res, next) {
+  try {
+    const data = req.body;
+    const coins = await getAll();
+    // ...остальная логика создания монеты без изменений
+
+    const exists = coins.some(
+      (coin) => String(coin.symbol || '').toUpperCase() === String(data.symbol || '').toUpperCase()
     );
+    if (exists) {
+      return next(new AppError(409, 'Coin with this symbol already exists'));
+    }
 
-    res.status(200).json(coin);
-}
-
-// PATCH /api/coins/:id
-export async function patch(req, res) {
-    const coin = await coinService.patchCoin(
-        req.params.id,
-        req.body
-    );
-
-    res.status(200).json(coin);
-}
-
-// DELETE /api/coins/:id
-export async function remove(req, res) {
-    await coinService.deleteCoin(req.params.id);
-
-    res.status(204).end();
-}
-
-// GET /api/coins/stats
-export async function getStats(req, res) {
-    const stats = await coinService.getStats();
-
-    res.status(200).json(stats);
+    const newCoin = await create(data);
+    return sendJson(res, 201, newCoin);
+  } catch (error) {
+    return next(error);
+  }
 }

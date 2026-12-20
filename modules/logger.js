@@ -1,25 +1,25 @@
-import { appendFile, mkdir } from 'node:fs/promises';
+import fs from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const LOG_DIR = path.join(__dirname, '..', 'logs');
+const LOG_DIR = path.resolve('logs');
 const LOG_FILE = path.join(LOG_DIR, 'requests.log');
 
-export function logRequest(req, res) {
+export function logger(req, res, next) {
   const start = Date.now();
 
-  res.on('finish', async () => {
-    const duration = Date.now() - start;
-    const line = `[${new Date().toISOString()}] ${req.method} ${req.url} ${res.statusCode} ${duration}ms`;
+  res.on('finish', () => {
+    const durationMs = Date.now() - start;
+    const url = req.originalUrl || req.url;
+    const line = `[${new Date().toISOString()}] ${req.method} ${url} ${res.statusCode} ${durationMs}ms\n`;
 
-    console.log(line);
+    console.log(line.trim());
 
-    try {
-      await mkdir(LOG_DIR, { recursive: true });
-      await appendFile(LOG_FILE, line + '\n');
-    } catch (err) {
-      console.error('Failed to write log:', err.message);
-    }
+    fs.mkdir(LOG_DIR, { recursive: true })
+      .then(() => fs.appendFile(LOG_FILE, line, 'utf8'))
+      .catch(() => {
+        // Ошибка записи лога не должна ломать ответ клиенту
+      });
   });
+
+  next();
 }

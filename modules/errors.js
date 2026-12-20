@@ -1,4 +1,4 @@
-export class HttpError extends Error {
+export class AppError extends Error {
   constructor(status, message, headers = {}) {
     super(message);
     this.status = status;
@@ -6,24 +6,36 @@ export class HttpError extends Error {
   }
 }
 
-export function sendJson(res, status, data, headers = {}) {
-  res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
-  res.end(JSON.stringify(data));
+export function methodNotAllowed(allowedMethods) {
+  return (req, res, next) => {
+    next(
+      new AppError(405, `Method ${req.method} not allowed`, {
+        Allow: allowedMethods.join(', '),
+      })
+    );
+  };
 }
 
-export function sendError(res, status, message, headers = {}) {
-  sendJson(res, status, { error: message }, headers);
+export function notFoundHandler(req, res, next) {
+  next(new AppError(404, 'Route not found'));
 }
 
-export function handleError(err, res) {
-  if (err instanceof HttpError) {
-    return sendError(res, err.status, err.message, err.headers);
+export function errorHandler(err, req, res, next) {
+  // Битый JSON при парсинге тела запроса
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ error: 'Invalid JSON body' });
   }
-  // неожиданная ошибка: детали только в терминал
-  console.error(err);
-  if (!res.headersSent) {
-    sendError(res, 500, 'Internal Server Error');
-  } else {
-    res.end();
+
+  const status = err.status || 500;
+
+  if (status >= 500) {
+    console.error(err);
+    return res.status(500).json({ error: 'Internal Server Error' });
   }
+
+  if (err.headers) {
+    res.set(err.headers);
+  }
+
+  return res.status(status).json({ error: err.message || 'Error' });
 }
