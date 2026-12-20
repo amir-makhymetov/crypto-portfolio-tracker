@@ -1,30 +1,42 @@
 import express from 'express';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { logger } from './modules/logger.js';
-import router from './modules/router.js';
-import { notFoundHandler, errorHandler } from './modules/errors.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { fileURLToPath } from 'node:url';
+
+import coinRoutes from './routes/coinRoutes.js';
+
+import { logger } from './middleware/logger.js';
+
+import {
+    errorHandler,
+    notFound
+} from './middleware/errorHandler.js';
 
 const app = express();
-const PORT = process.env.PORT || 3000;
 
-// 1. Логгер — до маршрутов
+const publicDir = fileURLToPath(
+    new URL('./public/', import.meta.url)
+);
+
+// Middleware
 app.use(logger);
 
-// 2. Парсинг JSON и статика фронтенда
 app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
 
-// 3. Основные маршруты API
-app.use('/api', router);
+// Frontend
+app.get('/', (req, res) => {
+    res.sendFile('index.html', {
+        root: publicDir
+    });
+});
 
-// 4. 404 и единый обработчик ошибок — в самом конце
-app.use(notFoundHandler);
+app.use(express.static(publicDir));
+
+// API
+app.use('/api/coins', coinRoutes);
+
+// Error handling
+app.use(notFound);
+
 app.use(errorHandler);
 
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+export default app;
