@@ -1,137 +1,236 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Crypto Portfolio Tracker</title>
-  <link rel="stylesheet" href="/style.css" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crypto Portfolio Tracker</title>
+    <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <main class="container">
+
+<main class="container">
+
     <header class="header">
-      <h1>Crypto Portfolio Tracker</h1>
-      <p class="subtitle">Track coins, filter positions, and add entries via REST API</p>
+        <h1>Crypto Portfolio Tracker</h1>
+        <p class="subtitle">Track your cryptocurrency portfolio</p>
     </header>
 
     <section class="card">
-      <h2>Filter &amp; Search</h2>
-      <div class="filters">
-        <input
-          type="text"
-          id="filterQuery"
-          placeholder="Filter by symbol (e.g., BTC, ETH, SOL)"
-        />
-        <select id="filterActive">
-          <option value="all">All positions</option>
-          <option value="true">Active only</option>
-          <option value="false">Inactive only</option>
-        </select>
-        <button type="button" id="resetFilterBtn" class="btn btn-secondary">Reset</button>
-      </div>
+        <h2>Filter & Search</h2>
+
+        <div class="filters">
+
+            <input
+                type="text"
+                id="filterQuery"
+                placeholder="Search by name or symbol"
+            >
+
+            <select id="filterActive">
+                <option value="all">All positions</option>
+                <option value="true">Active only</option>
+                <option value="false">Inactive only</option>
+            </select>
+
+            <select id="sortCoins">
+                <option value="">Default sorting</option>
+                <option value="price:asc">Price: Low to High</option>
+                <option value="price:desc">Price: High to Low</option>
+                <option value="name:asc">Name: A-Z</option>
+                <option value="name:desc">Name: Z-A</option>
+            </select>
+
+            <button id="resetFilterBtn" class="btn btn-secondary">
+                Reset
+            </button>
+
+        </div>
     </section>
 
     <section class="card">
-      <h2>Add Coin</h2>
-      <form id="coinForm" class="coin-form" novalidate>
-        <div class="field">
-          <label for="nameInput">Name</label>
-          <input type="text" id="nameInput" name="name" placeholder="Solana" required />
+
+        <div class="section-top">
+            <h2>Portfolio</h2>
+            <span id="coinsCount" class="badge">0 coins</span>
         </div>
 
-        <div class="field">
-          <label for="symbolInput">Symbol</label>
-          <input type="text" id="symbolInput" name="symbol" placeholder="SOL" required />
+        <div id="loadingBox" class="muted">
+            Loading portfolio...
         </div>
 
-        <div class="field">
-          <label for="categoryInput">Category</label>
-          <input
-            type="text"
-            id="categoryInput"
-            name="category"
-            placeholder="Layer 1"
-          />
+        <div id="errorBox" class="alert alert-error hidden"></div>
+        <div id="statusBox" class="alert alert-success hidden"></div>
+
+        <div class="table-wrap">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Coin</th>
+                        <th>Symbol</th>
+                        <th>Category</th>
+                        <th>Quantity</th>
+                        <th>Purchase Price</th>
+                        <th>Price ($)</th>
+                        <th>Total ($)</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody id="coinsTableBody"></tbody>
+            </table>
+
         </div>
 
-        <div class="field">
-          <label for="quantityInput">Quantity</label>
-          <input
-            type="number"
-            id="quantityInput"
-            name="quantity"
-            step="any"
-            min="0"
-            placeholder="10"
-            required
-          />
+        <div class="pagination">
+
+            <select id="pageSize">
+                <option value="5">5 per page</option>
+                <option value="10" selected>10 per page</option>
+                <option value="20">20 per page</option>
+            </select>
+
+            <div class="page-buttons">
+
+                <button id="prevPage" class="btn btn-secondary">
+                    Previous
+                </button>
+
+                <span id="pageInfo">Page 1</span>
+
+                <button id="nextPage" class="btn btn-secondary">
+                    Next
+                </button>
+
+            </div>
+
         </div>
 
-        <div class="field">
-          <label for="purchasePriceInput">Purchase Price ($)</label>
-          <input
-            type="number"
-            id="purchasePriceInput"
-            name="purchasePrice"
-            step="any"
-            min="0"
-            placeholder="150"
-            required
-          />
-        </div>
-
-        <div class="field">
-          <label for="priceInput">Price ($)</label>
-          <input
-            type="number"
-            id="priceInput"
-            name="price"
-            step="any"
-            min="0"
-            placeholder="165"
-          />
-        </div>
-
-        <label class="checkbox-field">
-          <input type="checkbox" id="isActiveInput" name="isActive" checked />
-          <span>Active position</span>
-        </label>
-
-        <button type="submit" id="submitBtn" class="btn btn-primary">Add Coin</button>
-      </form>
-
-      <div id="errorBox" class="alert alert-error hidden" role="alert"></div>
-      <div id="statusBox" class="alert alert-success hidden" role="status"></div>
     </section>
 
     <section class="card">
-      <div class="section-top">
-        <h2>Portfolio</h2>
-        <span id="coinsCount" class="badge">0 coins</span>
-      </div>
 
-      <div id="loadingBox" class="muted">Loading portfolio...</div>
+        <h2>Add Coin</h2>
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Coin</th>
-              <th>Symbol</th>
-              <th>Category</th>
-              <th>Quantity</th>
-              <th>Purchase Price</th>
-              <th>Price ($)</th>
-              <th>Total ($)</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody id="coinsTableBody"></tbody>
-        </table>
-      </div>
+        <form id="coinForm" class="coin-form">
+
+            <div class="field">
+                <label for="nameInput">Name</label>
+                <input type="text" id="nameInput"
+                       placeholder="Bitcoin" required>
+            </div>
+
+            <div class="field">
+                <label for="symbolInput">Symbol</label>
+                <input type="text" id="symbolInput"
+                       placeholder="BTC" required>
+            </div>
+
+            <div class="field">
+                <label for="categoryInput">Category</label>
+                <input type="text" id="categoryInput"
+                       placeholder="Layer 1" required>
+            </div>
+
+            <div class="field">
+                <label for="quantityInput">Quantity</label>
+                <input type="number" id="quantityInput"
+                       step="any" min="0" required>
+            </div>
+
+            <div class="field">
+                <label for="purchasePriceInput">Purchase Price ($)</label>
+                <input type="number" id="purchasePriceInput"
+                       step="any" min="0" required>
+            </div>
+
+            <div class="field">
+                <label for="priceInput">Current Price ($)</label>
+                <input type="number" id="priceInput"
+                       step="any" min="0">
+            </div>
+
+            <label class="checkbox-field">
+                <input type="checkbox" id="isActiveInput" checked>
+                <span>Active position</span>
+            </label>
+
+            <button type="submit" id="submitBtn" class="btn btn-primary">
+                Add Coin
+            </button>
+
+        </form>
+
     </section>
-  </main>
 
-  <script src="/app.js"></script>
+</main>
+
+<dialog id="coinDialog">
+
+    <form id="editForm">
+
+        <h2 id="dialogTitle"></h2>
+
+        <fieldset id="coinFields">
+
+            <label>
+                Name
+                <input type="text" name="name" required>
+            </label>
+
+            <label>
+                Symbol
+                <input type="text" name="symbol" required>
+            </label>
+
+            <label>
+                Category
+                <input type="text" name="category" required>
+            </label>
+
+            <label>
+                Quantity
+                <input type="number" name="quantity"
+                       step="any" min="0" required>
+            </label>
+
+            <label>
+                Purchase Price ($)
+                <input type="number" name="purchasePrice"
+                       step="any" min="0" required>
+            </label>
+
+            <label>
+                Current Price ($)
+                <input type="number" name="price"
+                       step="any" min="0" required>
+            </label>
+
+            <label>
+                <input type="checkbox" name="isActive">
+                Active position
+            </label>
+
+        </fieldset>
+
+        <p id="editError" role="alert"></p>
+
+        <button type="button" id="closeDialog"
+                class="btn btn-secondary">
+            Close
+        </button>
+
+        <button type="submit" id="saveCoin"
+                class="btn btn-primary">
+            Save
+        </button>
+
+    </form>
+
+</dialog>
+<script src="/app.js"></script>
+
 </body>
 </html>
