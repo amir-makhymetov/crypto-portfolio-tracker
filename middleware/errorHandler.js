@@ -1,3 +1,4 @@
+import { mapPgError } from '../errors/pgErrors.js';
 import { STATUS_CODES } from 'node:http';
 
 export function notFound(req, res, next) {
@@ -6,6 +7,10 @@ export function notFound(req, res, next) {
 
 export function errorHandler(err, req, res, next) {
   if (res.headersSent) return next(err);
+
+  // PostgreSQL errors -> 400 / 409 (anything else stays as it is)
+  err = mapPgError(err) ?? err;
+
   const status = err.status || 500;
   if (status >= 500) console.error(req.requestId, err);
   if (err.headers) res.set(err.headers);
