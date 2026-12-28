@@ -2,62 +2,6 @@ import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pool } from '../config/db.js';
-
-// Repository layer: the ONLY place that reads and writes data/coins.json.
-// It knows nothing about HTTP (no req/res, no status codes).
-// COINS_DATA_FILE lets tests use a temporary copy of the data.
-const FILE_PATH = process.env.COINS_DATA_FILE
-    ?? fileURLToPath(new URL('../data/coins.json', import.meta.url));
-
-// All operations run one after another, so two requests can never
-// read the same old data and overwrite each other's changes.
-let queue = Promise.resolve();
-
-function enqueue(operation) {
-    const result = queue.then(operation);
-    queue = result.catch(() => {});
-    return result;
-}
-
-async function readCoins() {
-    let content;
-
-    try {
-        content = await readFile(FILE_PATH, 'utf8');
-    } catch (error) {
-        if (error.code === 'ENOENT') {
-            // No data file yet: start with an empty list and create the file
-            await writeCoins([]);
-            return [];
-        }
-        throw error;
-    }
-
-    let coins;
-
-    try {
-        coins = JSON.parse(content);
-    } catch (error) {
-        throw new Error('Stored data is not valid JSON', { cause: error });
-    }
-
-    if (!Array.isArray(coins)) {
-        throw new Error('Stored data must be a JSON array');
-    }
-
-    return coins;
-}
-
-async function writeCoins(coins) {
-    await mkdir(path.dirname(FILE_PATH), { recursive: true });
-
-    // Write to a temporary file first and then rename it,
-    // so the data file is never left half-written.
-    const tempPath = `${FILE_PATH}.tmp`;
-    await writeFile(tempPath, JSON.stringify(coins, null, 2), 'utf8');
-    await rename(tempPath, FILE_PATH);
-}
-
 // Return all coins
 export async function findAll(filters = {}) {
     const { search, symbol, category, isActive } = filters;
