@@ -4,10 +4,12 @@ import * as controller from '../controllers/coinController.js';
 
 import {
     validateCoin,
-    validateQuery
+    validateQuery,
+    validateCoinId
 } from '../middleware/validation.js';
 
 const router = express.Router();
+router.param('id', validateCoinId);
 
 // 405 - Method Not Allowed
 function methodNotAllowed(req, res, next) {

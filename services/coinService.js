@@ -9,7 +9,7 @@ import {
 // No req/res here and no direct file access (that is the repository's job).
 
 const COIN_FIELDS = [
-    'name', 'symbol', 'category',
+    'name', 'symbol', 'categoryId',
     'price', 'purchasePrice', 'quantity', 'isActive'
 ];
 
@@ -148,47 +148,30 @@ function compareValues(a, b) {
 // GET /api/coins?search=&symbol=&category=&isActive=&sort=&order=&page=&limit=
 export async function getAllCoins(query) {
     const params = parseQuery(query);
-    let coins = await coinRepository.findAll();
 
-    // Search: case-insensitive partial match in name or symbol
-    if (params.search) {
-        const text = params.search.toLowerCase();
-        coins = coins.filter(coin =>
-            coin.name.toLowerCase().includes(text) ||
-            coin.symbol.toLowerCase().includes(text)
-        );
-    }
+    let coins = await coinRepository.findAll(params);
 
-    // Original project filter from Assignment 1 (exact symbol)
-    if (params.symbol) {
-        coins = coins.filter(coin =>
-            coin.symbol.toLowerCase() === params.symbol.toLowerCase()
-        );
-    }
-
-    if (params.category) {
-        coins = coins.filter(coin =>
-            coin.category.toLowerCase() === params.category.toLowerCase()
-        );
-    }
-
-    if (params.isActive !== undefined) {
-        coins = coins.filter(coin => coin.isActive === params.isActive);
-    }
-
-    // Sorting (ties are broken by ID so the order is stable)
     if (params.sort) {
         const direction = params.order === 'desc' ? -1 : 1;
 
         coins = [...coins].sort((a, b) => {
-            const result = compareValues(a[params.sort], b[params.sort]);
-            return result !== 0 ? result * direction : a.id - b.id;
+            const result = compareValues(
+                a[params.sort],
+                b[params.sort]
+            );
+
+            return result !== 0
+                ? result * direction
+                : a.id - b.id;
         });
     }
 
-    // Pagination. A page beyond the end gives an empty data array, not an error.
     const totalItems = coins.length;
-    const totalPages = Math.max(1, Math.ceil(totalItems / params.limit));
+    const totalPages = Math.max(
+        1,
+        Math.ceil(totalItems / params.limit)
+    );
+
     const start = (params.page - 1) * params.limit;
 
     return {

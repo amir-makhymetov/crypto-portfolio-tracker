@@ -1,5 +1,7 @@
 import express from 'express';
 
+import categoryRoutes from './routes/categoryRoutes.js';
+
 import { fileURLToPath } from 'node:url';
 
 import coinRoutes from './routes/coinRoutes.js';
@@ -35,6 +37,7 @@ app.use(express.static(publicDir));
 
 // API
 app.use('/api/coins', coinRoutes);
+app.use('/api/categories', categoryRoutes);
 
 app.use('/api/external', externalRoutes);
 

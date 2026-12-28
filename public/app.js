@@ -126,60 +126,19 @@ async function fetchCategories() {
   }
 }
 
-function getFilteredAndSortedCoins() {
-  const q = (filterQuery?.value || '').trim().toLowerCase();
-  const activeMode = filterActive?.value || 'all';
-  const sortValue = sortCoins?.value || '';
 
-  let result = allCoins.filter((coin) => {
-    const catName = getCategoryName(coin).toLowerCase();
-    const matchesText =
-      !q ||
-      String(coin.name || '').toLowerCase().includes(q) ||
-      String(coin.symbol || '').toLowerCase().includes(q) ||
-      catName.includes(q);
+function renderCoins(pagination) {
+    const pageCoins = allCoins;
+    const totalPages = pagination.totalPages;
 
-    const active = Boolean(coin.isActive ?? coin.is_active);
-    const matchesActive = activeMode === 'all' || String(active) === activeMode;
-    return matchesText && matchesActive;
-  });
+    currentPage = pagination.page;
 
-  if (sortValue) {
-    const [field, dir] = sortValue.split(':');
-    const factor = dir === 'desc' ? -1 : 1;
-    result = [...result].sort((a, b) => {
-      if (field === 'price') {
-        const pa = Number(a.price ?? a.currentPrice ?? a.purchasePrice ?? 0);
-        const pb = Number(b.price ?? b.currentPrice ?? b.purchasePrice ?? 0);
-        return (pa - pb) * factor;
-      }
-      if (field === 'name') {
-        return String(a.name || '').localeCompare(String(b.name || '')) * factor;
-      }
-      return 0;
-    });
-  }
+    coinsCount.textContent = `${pagination.totalItems} coins`;
 
-  return result;
-}
-
-function renderCoins() {
-  const filtered = getFilteredAndSortedCoins();
-  const pageSize = Math.max(1, Number(pageSizeSelect?.value) || 10);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  if (currentPage > totalPages) currentPage = totalPages;
-
-  const start = (currentPage - 1) * pageSize;
-  const pageCoins = filtered.slice(start, start + pageSize);
-
-  if (coinsCount) {
-    coinsCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'coin' : 'coins'}`;
-  }
-  if (pageInfo) {
     pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
-  }
-  if (prevPageBtn) prevPageBtn.disabled = currentPage <= 1;
-  if (nextPageBtn) nextPageBtn.disabled = currentPage >= totalPages;
+
+    prevPageBtn.disabled = currentPage <= 1;
+    nextPageBtn.disabled = currentPage >= totalPages;
 
   if (!pageCoins.length) {
     coinsTableBody.innerHTML =
@@ -225,29 +184,46 @@ function renderCoins() {
 }
 
 async function fetchCoins() {
-  loadingBox?.classList.remove('hidden');
-  try {
-    const response = await fetch(COINS_API);
-    const data = await response.json().catch(() => null);
+    loadingBox?.classList.remove('hidden');
 
-    if (!response.ok) {
-      showError(data?.message || data?.error || `Failed to load coins (${response.status})`);
-      return;
+    try {
+        const params = new URLSearchParams();
+
+        params.set('page', currentPage);
+        params.set('limit', pageSizeSelect.value);
+
+        if (filterQuery.value.trim()) {
+            params.set('search', filterQuery.value.trim());
+        }
+
+        if (filterActive.value !== 'all') {
+            params.set('isActive', filterActive.value);
+        }
+
+        if (sortCoins.value) {
+            const [sort, order] = sortCoins.value.split(':');
+
+            params.set('sort', sort);
+            params.set('order', order);
+        }
+
+        const response = await fetch(`${COINS_API}?${params}`);
+        const data = await response.json();
+
+        if (!response.ok) {
+            showError(data.message);
+            return;
+        }
+
+        allCoins = data.data;
+
+        renderCoins(data.pagination);
+
+    } catch (err) {
+        showError(err.message);
+    } finally {
+        loadingBox?.classList.add('hidden');
     }
-
-    const coins = Array.isArray(data) ? data : data?.items ?? data?.data;
-    if (!Array.isArray(coins)) {
-      showError('Unexpected coins response format.');
-      return;
-    }
-
-    allCoins = coins;
-    renderCoins();
-  } catch (err) {
-    showError(`Network error while loading coins: ${err.message}`);
-  } finally {
-    loadingBox?.classList.add('hidden');
-  }
 }
 
 fetchPriceBtn?.addEventListener('click', async () => {
@@ -409,40 +385,46 @@ editForm?.addEventListener('submit', async (event) => {
 });
 
 filterQuery?.addEventListener('input', () => {
-  currentPage = 1;
-  renderCoins();
+    currentPage = 1;
+    fetchCoins();
 });
+
 filterActive?.addEventListener('change', () => {
-  currentPage = 1;
-  renderCoins();
+    currentPage = 1;
+    fetchCoins();
 });
+
 sortCoins?.addEventListener('change', () => {
-  currentPage = 1;
-  renderCoins();
+    currentPage = 1;
+    fetchCoins();
 });
+
 pageSizeSelect?.addEventListener('change', () => {
-  currentPage = 1;
-  renderCoins();
+    currentPage = 1;
+    fetchCoins();
 });
+
 prevPageBtn?.addEventListener('click', () => {
-  if (currentPage > 1) {
-    currentPage -= 1;
-    renderCoins();
-  }
+    if (currentPage > 1) {
+        currentPage--;
+        fetchCoins();
+    }
 });
+
 nextPageBtn?.addEventListener('click', () => {
-  currentPage += 1;
-  renderCoins();
+    currentPage++;
+    fetchCoins();
 });
+
 resetFilterBtn?.addEventListener('click', () => {
-  if (filterQuery) filterQuery.value = '';
-  if (filterActive) filterActive.value = 'all';
-  if (sortCoins) sortCoins.value = '';
-  currentPage = 1;
-  renderCoins();
+    filterQuery.value = '';
+    filterActive.value = 'all';
+    sortCoins.value = '';
+    currentPage = 1;
+    fetchCoins();
 });
 
 (async function init() {
-  await fetchCategories();
-  await fetchCoins();
+    await fetchCategories();
+    await fetchCoins();
 })();

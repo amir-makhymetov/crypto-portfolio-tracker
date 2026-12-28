@@ -5,7 +5,7 @@ function positive(value) {
 const rules = {
   name: value => typeof value === 'string' && value.length > 0 && value.length <= 80,
   symbol: value => typeof value === 'string' && /^[A-Z0-9]{1,12}$/.test(value),
-  category: value => typeof value === 'string' && value.length > 0 && value.length <= 50,
+  categoryId: value => Number.isInteger(value) && value > 0,
   quantity: positive,
   purchasePrice: positive,
   price: positive,
@@ -58,4 +58,17 @@ export function validateQuery(req, res, next) {
     }
   }
   next();
+}
+
+export function validateCoinId(req, res, next) {
+    const id = req.params.id;
+
+    if (!/^[1-9]\d*$/.test(id) || Number(id) > 2147483647) {
+        return next({
+            status: 400,
+            message: 'ID must be a positive integer'
+        });
+    }
+
+    next();
 }
