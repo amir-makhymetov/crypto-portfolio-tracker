@@ -1,6 +1,3 @@
-import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { pool } from '../config/db.js';
 // Return all coins
 export async function findAll(filters = {}) {
