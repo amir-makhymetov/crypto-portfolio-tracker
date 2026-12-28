@@ -16,7 +16,7 @@
     </header>
 
     <section class="card">
-        <h2>Filter & Search</h2>
+        <h2>Filter &amp; Search</h2>
 
         <div class="filters">
 
@@ -40,7 +40,7 @@
                 <option value="name:desc">Name: Z-A</option>
             </select>
 
-            <button id="resetFilterBtn" class="btn btn-secondary">
+            <button type="button" id="resetFilterBtn" class="btn btn-secondary">
                 Reset
             </button>
 
@@ -58,8 +58,8 @@
             Loading portfolio...
         </div>
 
-        <div id="errorBox" class="alert alert-error hidden"></div>
-        <div id="statusBox" class="alert alert-success hidden"></div>
+        <div id="errorBox" class="alert alert-error hidden" role="alert"></div>
+        <div id="statusBox" class="alert alert-success hidden" role="status"></div>
 
         <div class="table-wrap">
 
@@ -94,13 +94,13 @@
 
             <div class="page-buttons">
 
-                <button id="prevPage" class="btn btn-secondary">
+                <button type="button" id="prevPage" class="btn btn-secondary">
                     Previous
                 </button>
 
                 <span id="pageInfo">Page 1</span>
 
-                <button id="nextPage" class="btn btn-secondary">
+                <button type="button" id="nextPage" class="btn btn-secondary">
                     Next
                 </button>
 
@@ -129,9 +129,10 @@
             </div>
 
             <div class="field">
-                <label for="categoryInput">Category</label>
-                <input type="text" id="categoryInput"
-                       placeholder="Layer 1" required>
+                <label for="categorySelect">Category</label>
+                <select id="categorySelect" required>
+                    <option value="">Loading categories...</option>
+                </select>
             </div>
 
             <div class="field">
@@ -148,8 +149,13 @@
 
             <div class="field">
                 <label for="priceInput">Current Price ($)</label>
-                <input type="number" id="priceInput"
-                       step="any" min="0">
+                <div class="price-group">
+                    <input type="number" id="priceInput"
+                           step="any" min="0" placeholder="Optional">
+                    <button type="button" id="fetchPriceBtn" class="btn btn-secondary">
+                        Fetch Price
+                    </button>
+                </div>
             </div>
 
             <label class="checkbox-field">
@@ -171,51 +177,53 @@
 
     <form id="editForm">
 
-        <h2 id="dialogTitle"></h2>
+        <h2 id="dialogTitle">Edit Coin</h2>
 
         <fieldset id="coinFields">
 
             <label>
                 Name
-                <input type="text" name="name" required>
+                <input type="text" name="name" id="editNameInput" required>
             </label>
 
             <label>
                 Symbol
-                <input type="text" name="symbol" required>
+                <input type="text" name="symbol" id="editSymbolInput" required>
             </label>
 
             <label>
                 Category
-                <input type="text" name="category" required>
+                <select name="categoryId" id="editCategorySelect" required>
+                    <option value="">Select category</option>
+                </select>
             </label>
 
             <label>
                 Quantity
-                <input type="number" name="quantity"
+                <input type="number" name="quantity" id="editQuantityInput"
                        step="any" min="0" required>
             </label>
 
             <label>
                 Purchase Price ($)
-                <input type="number" name="purchasePrice"
+                <input type="number" name="purchasePrice" id="editPurchasePriceInput"
                        step="any" min="0" required>
             </label>
 
             <label>
                 Current Price ($)
-                <input type="number" name="price"
+                <input type="number" name="price" id="editPriceInput"
                        step="any" min="0" required>
             </label>
 
             <label>
-                <input type="checkbox" name="isActive">
+                <input type="checkbox" name="isActive" id="editIsActiveInput">
                 Active position
             </label>
 
         </fieldset>
 
-        <p id="editError" role="alert"></p>
+        <p id="editError" class="alert alert-error hidden" role="alert"></p>
 
         <button type="button" id="closeDialog"
                 class="btn btn-secondary">
