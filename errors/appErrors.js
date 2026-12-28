@@ -28,3 +28,8 @@ export class ConflictError extends AppError {
         super(409, 'Conflict', message);
     }
 }
+export class BadGatewayError extends AppError {
+    constructor(message) {
+        super(502, 'Bad Gateway', message);
+    }
+}
