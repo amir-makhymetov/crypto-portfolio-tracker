@@ -1,643 +1,448 @@
-const API = '/api/coins';
+const COINS_API = '/api/coins';
+const CATEGORIES_API = '/api/categories';
 
-const el = id => document.getElementById(id);
+const coinForm = document.getElementById('coinForm');
+const coinDialog = document.getElementById('coinDialog');
+const editForm = document.getElementById('editForm');
+const dialogTitle = document.getElementById('dialogTitle');
+const closeDialogBtn = document.getElementById('closeDialog');
+const editError = document.getElementById('editError');
 
-const table = el('coinsTableBody');
-const dialog = el('coinDialog');
-const editForm = el('editForm');
+const categorySelect = document.getElementById('categorySelect');
+const editCategorySelect = document.getElementById('editCategorySelect');
+const fetchPriceBtn = document.getElementById('fetchPriceBtn');
 
-let page = 1;
-let timer;
-let listRequest;
-let statsVersion = 0;
+const filterQuery = document.getElementById('filterQuery');
+const filterActive = document.getElementById('filterActive');
+const sortCoins = document.getElementById('sortCoins');
+const resetFilterBtn = document.getElementById('resetFilterBtn');
 
+const coinsTableBody = document.getElementById('coinsTableBody');
+const coinsCount = document.getElementById('coinsCount');
+const loadingBox = document.getElementById('loadingBox');
+const errorBox = document.getElementById('errorBox');
+const statusBox = document.getElementById('statusBox');
+const submitBtn = document.getElementById('submitBtn');
 
-// Format money
+const pageSizeSelect = document.getElementById('pageSize');
+const prevPageBtn = document.getElementById('prevPage');
+const nextPageBtn = document.getElementById('nextPage');
+const pageInfo = document.getElementById('pageInfo');
 
-function money(value) {
-    return value.toLocaleString('en-US', {
-        style: 'currency',
-        currency: 'USD',
-        maximumFractionDigits: Math.abs(value) < 1 ? 10 : 2
+let allCoins = [];
+let currentPage = 1;
+let editingCoinId = null;
+const categoriesMap = new Map();
+
+function showError(message) {
+  statusBox?.classList.add('hidden');
+  if (errorBox) {
+    errorBox.textContent = message;
+    errorBox.classList.remove('hidden');
+  }
+}
+
+function showSuccess(message) {
+  errorBox?.classList.add('hidden');
+  if (statusBox) {
+    statusBox.textContent = message;
+    statusBox.classList.remove('hidden');
+  }
+}
+
+function clearMessages() {
+  errorBox?.classList.add('hidden');
+  statusBox?.classList.add('hidden');
+  if (errorBox) errorBox.textContent = '';
+  if (statusBox) statusBox.textContent = '';
+}
+
+function showEditError(message) {
+  if (editError) {
+    editError.textContent = message;
+    editError.classList.remove('hidden');
+  }
+}
+
+function clearEditError() {
+  if (editError) {
+    editError.textContent = '';
+    editError.classList.add('hidden');
+  }
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function getCategoryName(coin) {
+  if (coin.categoryName) return coin.categoryName;
+  if (coin.category && typeof coin.category === 'object' && coin.category.name) {
+    return coin.category.name;
+  }
+  const catId = coin.categoryId ?? coin.category_id;
+  if (catId !== undefined && catId !== null && categoriesMap.has(String(catId))) {
+    return categoriesMap.get(String(catId));
+  }
+  if (typeof coin.category === 'string' && coin.category.trim()) {
+    return coin.category.trim();
+  }
+  return '—';
+}
+
+function populateCategorySelects(categories) {
+  categoriesMap.clear();
+  const optionsHtml = [
+    '<option value="">Select category</option>',
+    ...categories.map((cat) => {
+      const id = String(cat.id);
+      const name = String(cat.name ?? id);
+      categoriesMap.set(id, name);
+      return `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`;
+    }),
+  ].join('');
+
+  if (categorySelect) categorySelect.innerHTML = optionsHtml;
+  if (editCategorySelect) editCategorySelect.innerHTML = optionsHtml;
+}
+
+async function fetchCategories() {
+  try {
+    const response = await fetch(CATEGORIES_API);
+    if (!response.ok) {
+      throw new Error(`GET /api/categories returned ${response.status}`);
+    }
+    const data = await response.json().catch(() => null);
+    const list = Array.isArray(data) ? data : data?.items ?? data?.data ?? [];
+    populateCategorySelects(list);
+  } catch (err) {
+    populateCategorySelects([]);
+    showError(`Failed to load categories (${err.message}). Check GET /api/categories.`);
+  }
+}
+
+function getFilteredAndSortedCoins() {
+  const q = (filterQuery?.value || '').trim().toLowerCase();
+  const activeMode = filterActive?.value || 'all';
+  const sortValue = sortCoins?.value || '';
+
+  let result = allCoins.filter((coin) => {
+    const catName = getCategoryName(coin).toLowerCase();
+    const matchesText =
+      !q ||
+      String(coin.name || '').toLowerCase().includes(q) ||
+      String(coin.symbol || '').toLowerCase().includes(q) ||
+      catName.includes(q);
+
+    const active = Boolean(coin.isActive ?? coin.is_active);
+    const matchesActive = activeMode === 'all' || String(active) === activeMode;
+    return matchesText && matchesActive;
+  });
+
+  if (sortValue) {
+    const [field, dir] = sortValue.split(':');
+    const factor = dir === 'desc' ? -1 : 1;
+    result = [...result].sort((a, b) => {
+      if (field === 'price') {
+        const pa = Number(a.price ?? a.currentPrice ?? a.purchasePrice ?? 0);
+        const pb = Number(b.price ?? b.currentPrice ?? b.purchasePrice ?? 0);
+        return (pa - pb) * factor;
+      }
+      if (field === 'name') {
+        return String(a.name || '').localeCompare(String(b.name || '')) * factor;
+      }
+      return 0;
     });
+  }
+
+  return result;
 }
 
+function renderCoins() {
+  const filtered = getFilteredAndSortedCoins();
+  const pageSize = Math.max(1, Number(pageSizeSelect?.value) || 10);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  if (currentPage > totalPages) currentPage = totalPages;
 
-// Messages
+  const start = (currentPage - 1) * pageSize;
+  const pageCoins = filtered.slice(start, start + pageSize);
 
-function message(text = '', error = false) {
+  if (coinsCount) {
+    coinsCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'coin' : 'coins'}`;
+  }
+  if (pageInfo) {
+    pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
+  }
+  if (prevPageBtn) prevPageBtn.disabled = currentPage <= 1;
+  if (nextPageBtn) nextPageBtn.disabled = currentPage >= totalPages;
 
-    el('errorBox').classList.add('hidden');
-    el('statusBox').classList.add('hidden');
+  if (!pageCoins.length) {
+    coinsTableBody.innerHTML =
+      '<tr><td colspan="10" class="muted">No coins match the current filter.</td></tr>';
+    return;
+  }
 
-    if (!text) return;
+  coinsTableBody.innerHTML = pageCoins
+    .map((coin) => {
+      const categoryLabel = getCategoryName(coin);
+      const qty = Number(coin.quantity) || 0;
+      const purchasePrice = Number(coin.purchasePrice ?? coin.purchase_price) || 0;
+      const rawPrice = coin.price ?? coin.currentPrice;
+      const price =
+        rawPrice !== undefined && rawPrice !== null && rawPrice !== ''
+          ? Number(rawPrice) || 0
+          : purchasePrice;
+      const total = qty * price;
+      const active = Boolean(coin.isActive ?? coin.is_active);
 
-    const box = el(error ? 'errorBox' : 'statusBox');
-
-    box.textContent = text;
-    box.classList.remove('hidden');
+      return `
+        <tr>
+          <td>${escapeHtml(coin.id)}</td>
+          <td>${escapeHtml(coin.name)}</td>
+          <td><strong>${escapeHtml(coin.symbol)}</strong></td>
+          <td>${escapeHtml(categoryLabel)}</td>
+          <td>${escapeHtml(qty)}</td>
+          <td>$${escapeHtml(purchasePrice.toLocaleString('en-US'))}</td>
+          <td>$${escapeHtml(price.toLocaleString('en-US'))}</td>
+          <td>$${escapeHtml(total.toLocaleString('en-US', { maximumFractionDigits: 2 }))}</td>
+          <td>
+            <span class="status-pill ${active ? 'status-active' : 'status-inactive'}">
+              ${active ? 'Active' : 'Inactive'}
+            </span>
+          </td>
+          <td>
+            <button type="button" class="btn btn-secondary edit-btn" data-id="${escapeHtml(coin.id)}">Edit</button>
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
 }
 
-
-// API requests
-
-async function request(path, method = 'GET', body, signal) {
-
-    const options = {
-        method,
-        signal
-    };
-
-    if (body) {
-        options.headers = {
-            'Content-Type': 'application/json'
-        };
-
-        options.body = JSON.stringify(body);
-    }
-
-    const response = await fetch(API + path, options);
-
-    if (response.status === 204) {
-        return;
-    }
-
-    const data = await response.json();
+async function fetchCoins() {
+  loadingBox?.classList.remove('hidden');
+  try {
+    const response = await fetch(COINS_API);
+    const data = await response.json().catch(() => null);
 
     if (!response.ok) {
-
-        const details = data.details
-            ?.map(item => item.message)
-            .join('. ');
-
-        throw new Error(
-            details || data.message || 'Request failed'
-        );
+      showError(data?.message || data?.error || `Failed to load coins (${response.status})`);
+      return;
     }
 
-    return data;
+    const coins = Array.isArray(data) ? data : data?.items ?? data?.data;
+    if (!Array.isArray(coins)) {
+      showError('Unexpected coins response format.');
+      return;
+    }
+
+    allCoins = coins;
+    renderCoins();
+  } catch (err) {
+    showError(`Network error while loading coins: ${err.message}`);
+  } finally {
+    loadingBox?.classList.add('hidden');
+  }
 }
 
+fetchPriceBtn?.addEventListener('click', async () => {
+  clearMessages();
+  const symbol = (document.getElementById('symbolInput')?.value || '').trim().toLowerCase();
+  if (!symbol) {
+    showError('Enter a symbol (e.g. BTC or ETH) before fetching the price.');
+    return;
+  }
 
-// Portfolio statistics
+  const symbolToId = {
+    btc: 'bitcoin',
+    eth: 'ethereum',
+    sol: 'solana',
+    ada: 'cardano',
+    avax: 'avalanche-2',
+    dot: 'polkadot',
+    link: 'chainlink',
+    doge: 'dogecoin',
+    near: 'near',
+    sui: 'sui',
+    uni: 'uniswap',
+    aave: 'aave',
+  };
+  const coinId = symbolToId[symbol] || symbol;
 
-const summary = document.createElement('section');
-
-summary.className = 'card';
-
-summary.setAttribute('aria-live', 'polite');
-
-document.querySelector('.header').after(summary);
-
-
-async function fetchStats() {
-
-    const version = ++statsVersion;
-
-    summary.textContent = 'Loading statistics...';
-
-    try {
-
-        const s = await request('/stats');
-
-        if (version !== statsVersion) return;
-
-        const title = document.createElement('h2');
-
-        title.textContent =
-            `Portfolio overview · ${s.activeCoins} of ${s.totalCoins} positions active`;
-
-        const grid = document.createElement('div');
-
-        grid.className = 'coin-form';
-
-        grid.style.gridTemplateColumns =
-            'repeat(auto-fit, minmax(160px, 1fr))';
-
-        const metrics = [
-            ['Portfolio value', money(s.totalValue)],
-            ['Total invested', money(s.totalInvested)],
-            ['Profit / Loss', money(s.profit)],
-            ['Return', s.profitPercent.toFixed(2) + '%']
-        ];
-
-        metrics.forEach(([label, value], index) => {
-
-            const item = document.createElement('div');
-
-            item.className = 'field';
-
-            const caption = document.createElement('span');
-
-            caption.className = 'muted';
-            caption.textContent = label;
-
-            const number = document.createElement('strong');
-
-            number.textContent = value;
-            number.style.fontSize = '22px';
-
-            if (index >= 2 && s.profit !== 0) {
-
-                number.style.color = s.profit > 0
-                    ? 'var(--accent-green)'
-                    : 'var(--accent-red)';
-            }
-
-            item.append(caption, number);
-
-            grid.append(item);
-        });
-
-        summary.replaceChildren(title, grid);
-
-    } catch (error) {
-
-        if (version !== statsVersion) return;
-
-        summary.textContent = 'Statistics unavailable. ';
-
-        const retry = document.createElement('button');
-
-        retry.className = 'btn btn-secondary';
-        retry.textContent = 'Retry';
-        retry.onclick = fetchStats;
-
-        summary.append(retry);
+  fetchPriceBtn.disabled = true;
+  try {
+    const res = await fetch(
+      `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(coinId)}&vs_currencies=usd`
+    );
+    if (!res.ok) throw new Error(`External API status ${res.status}`);
+    const json = await res.json();
+    const usdPrice = json?.[coinId]?.usd;
+    if (typeof usdPrice !== 'number') {
+      throw new Error(`Price not found for "${symbol.toUpperCase()}"`);
     }
-}
+    const priceInput = document.getElementById('priceInput');
+    if (priceInput) priceInput.value = String(usdPrice);
+    showSuccess(`Fetched ${symbol.toUpperCase()} price: $${usdPrice}`);
+  } catch (err) {
+    showError(`Failed to fetch price: ${err.message}`);
+  } finally {
+    fetchPriceBtn.disabled = false;
+  }
+});
 
+coinForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  clearMessages();
 
-// Display coins
+  const categoryIdRaw = categorySelect?.value || '';
+  const purchasePriceVal = Number(document.getElementById('purchasePriceInput')?.value);
+  const priceRaw = (document.getElementById('priceInput')?.value || '').trim();
 
-function renderCoins(coins) {
+  const payload = {
+    name: (document.getElementById('nameInput')?.value || '').trim(),
+    symbol: (document.getElementById('symbolInput')?.value || '').trim().toUpperCase(),
+    categoryId: categoryIdRaw ? Number(categoryIdRaw) : null,
+    quantity: Number(document.getElementById('quantityInput')?.value),
+    purchasePrice: purchasePriceVal,
+    price: priceRaw === '' ? purchasePriceVal : Number(priceRaw),
+    isActive: Boolean(document.getElementById('isActiveInput')?.checked),
+  };
 
-    table.replaceChildren();
-
-    if (!coins.length) {
-
-        const cell = table.insertRow().insertCell();
-
-        cell.colSpan = 10;
-        cell.className = 'muted';
-        cell.textContent = 'No coins found.';
-
-        return;
-    }
-
-    for (const coin of coins) {
-
-        const row = table.insertRow();
-
-        const values = [
-            coin.id,
-            coin.name,
-            coin.symbol,
-            coin.category,
-            coin.quantity,
-            money(coin.purchasePrice),
-            money(coin.price),
-            money(coin.price * coin.quantity)
-        ];
-
-        for (const value of values) {
-            row.insertCell().textContent = value;
-        }
-
-        const status = document.createElement('span');
-
-        status.className = 'status-pill ' +
-            (coin.isActive
-                ? 'status-active'
-                : 'status-inactive');
-
-        status.textContent = coin.isActive
-            ? 'Active'
-            : 'Inactive';
-
-        row.insertCell().append(status);
-
-
-        // Action buttons
-
-        const actions = document.createElement('div');
-
-        actions.className = 'coin-actions';
-
-        const toggle = coin.isActive
-            ? 'Deactivate'
-            : 'Activate';
-
-        const buttons = [
-            'Details',
-            'Edit',
-            toggle,
-            'Delete'
-        ];
-
-        for (const action of buttons) {
-
-            const button = document.createElement('button');
-
-            button.type = 'button';
-            button.className = 'btn btn-secondary';
-            button.textContent = action;
-
-            button.onclick = () => handleAction(action, coin);
-
-            actions.append(button);
-        }
-
-        row.insertCell().append(actions);
-    }
-}
-
-
-// Get coins from backend
-
-async function fetchCoins(nextPage = page) {
-
-    clearTimeout(timer);
-
-    listRequest?.abort();
-
-    const controller = new AbortController();
-
-    listRequest = controller;
-
-    el('loadingBox').classList.remove('hidden');
-
-    el('prevPage').disabled = true;
-    el('nextPage').disabled = true;
-
-    const params = new URLSearchParams({
-        page: nextPage,
-        limit: el('pageSize').value
+  if (submitBtn) submitBtn.disabled = true;
+  try {
+    const response = await fetch(COINS_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
     });
+    const data = await response.json().catch(() => null);
 
-    const search = el('filterQuery').value.trim();
-
-    const active = el('filterActive').value;
-
-    const [sort, order] = el('sortCoins').value.split(':');
-
-
-    // Search
-
-    if (search) {
-        params.set('search', search);
+    if (!response.ok) {
+      showError(data?.message || data?.error || `Failed to create coin (${response.status})`);
+      return;
     }
 
+    coinForm.reset();
+    const activeCheckbox = document.getElementById('isActiveInput');
+    if (activeCheckbox) activeCheckbox.checked = true;
+    await fetchCoins();
+    showSuccess('Coin added.');
+  } catch (err) {
+    showError(`Request error: ${err.message}`);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+});
 
-    // Filter
+coinsTableBody?.addEventListener('click', (event) => {
+  const btn = event.target.closest('.edit-btn');
+  if (!btn || !coinDialog || !editForm) return;
+  const coin = allCoins.find((item) => String(item.id) === String(btn.dataset.id));
+  if (!coin) return;
 
-    if (active !== 'all') {
-        params.set('isActive', active);
+  editingCoinId = coin.id;
+  clearEditError();
+  if (dialogTitle) dialogTitle.textContent = `Edit Coin #${coin.id}`;
+
+  document.getElementById('editNameInput').value = coin.name ?? '';
+  document.getElementById('editSymbolInput').value = coin.symbol ?? '';
+  document.getElementById('editQuantityInput').value = coin.quantity ?? 0;
+  document.getElementById('editPurchasePriceInput').value =
+    coin.purchasePrice ?? coin.purchase_price ?? 0;
+  document.getElementById('editPriceInput').value =
+    coin.price ?? coin.currentPrice ?? coin.purchasePrice ?? 0;
+  document.getElementById('editIsActiveInput').checked = Boolean(
+    coin.isActive ?? coin.is_active
+  );
+
+  if (editCategorySelect) {
+    const catId = coin.categoryId ?? coin.category_id ?? '';
+    editCategorySelect.value = String(catId);
+  }
+
+  coinDialog.showModal();
+});
+
+closeDialogBtn?.addEventListener('click', () => {
+  coinDialog?.close();
+});
+
+editForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (editingCoinId === null || editingCoinId === undefined) return;
+  clearEditError();
+
+  const payload = {
+    name: (document.getElementById('editNameInput')?.value || '').trim(),
+    symbol: (document.getElementById('editSymbolInput')?.value || '').trim().toUpperCase(),
+    categoryId: editCategorySelect?.value ? Number(editCategorySelect.value) : null,
+    quantity: Number(document.getElementById('editQuantityInput')?.value),
+    purchasePrice: Number(document.getElementById('editPurchasePriceInput')?.value),
+    price: Number(document.getElementById('editPriceInput')?.value),
+    isActive: Boolean(document.getElementById('editIsActiveInput')?.checked),
+  };
+
+  try {
+    const response = await fetch(`${COINS_API}/${encodeURIComponent(editingCoinId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      showEditError(data?.message || data?.error || `Failed to update coin (${response.status})`);
+      return;
     }
 
-
-    // Sorting
-
-    if (sort) {
-        params.set('sort', sort);
-        params.set('order', order);
-    }
-
-    try {
-
-        const result = await request(
-            '?' + params,
-            'GET',
-            null,
-            controller.signal
-        );
-
-        if (controller.signal.aborted) return;
-
-        const { totalItems, totalPages } = result.pagination;
-
-        if (nextPage > 1 && nextPage > totalPages) {
-            return fetchCoins(Math.max(1, totalPages));
-        }
-
-        page = result.pagination.page;
-
-        renderCoins(result.data);
-
-
-        // Pagination
-
-        el('coinsCount').textContent =
-            totalItems + ' coins';
-
-        el('pageInfo').textContent =
-            `Page ${page} of ${totalPages}`;
-
-        el('prevPage').disabled = page <= 1;
-
-        el('nextPage').disabled = page >= totalPages;
-
-    } catch (error) {
-
-        if (controller.signal.aborted) return;
-
-        table.replaceChildren();
-
-        el('coinsCount').textContent = 'Unavailable';
-
-        el('pageInfo').textContent = '';
-
-        message(error.message, true);
-
-    } finally {
-
-        if (!controller.signal.aborted) {
-            el('loadingBox').classList.add('hidden');
-        }
-    }
-}
-
-
-// Refresh table and statistics
-
-function refresh() {
-    return Promise.all([
-        fetchCoins(),
-        fetchStats()
-    ]);
-}
-
-
-// Read form data
-
-function readCoin(editing) {
-
-    const field = name => editing
-        ? editForm.elements.namedItem(name)
-        : el(name + 'Input');
-
-    const purchasePrice =
-        field('purchasePrice').valueAsNumber;
-
-    return {
-
-        name: field('name').value.trim(),
-
-        symbol: field('symbol').value.trim().toUpperCase(),
-
-        category: field('category').value.trim(),
-
-        quantity: field('quantity').valueAsNumber,
-
-        purchasePrice: purchasePrice,
-
-        price: field('price').value === ''
-            ? purchasePrice
-            : field('price').valueAsNumber,
-
-        isActive: field('isActive').checked
-    };
-}
-
-
-// Handle coin actions
-
-async function handleAction(action, coin) {
-
-    if (action === 'Delete') {
-
-        const confirmed = confirm(
-            `Delete ${coin.symbol}?`
-        );
-
-        if (!confirmed) return;
-    }
-
-    message();
-
-    table.inert = true;
-
-    const path = '/' + coin.id;
-
-    try {
-
-        // GET - Details and Edit
-
-        if (action === 'Details' || action === 'Edit') {
-
-            const data = await request(path);
-
-            editForm.dataset.id = data.id;
-
-            el('dialogTitle').textContent =
-                `${action} · ${data.symbol} (#${data.id})`;
-
-            el('editError').textContent = '';
-
-            const inputs =
-                el('coinFields').querySelectorAll('input');
-
-            for (const input of inputs) {
-
-                if (input.type === 'checkbox') {
-                    input.checked = data.isActive;
-                } else {
-                    input.value = data[input.name];
-                }
-            }
-
-            el('coinFields').disabled =
-                action === 'Details';
-
-            el('saveCoin').hidden =
-                action === 'Details';
-
-            dialog.showModal();
-
-            return;
-        }
-
-
-        // DELETE - Remove coin
-
-        if (action === 'Delete') {
-
-            await request(path, 'DELETE');
-
-            message(coin.symbol + ' deleted.');
-
-        } else {
-
-            // PATCH - Change activity
-
-            await request(path, 'PATCH', {
-                isActive: !coin.isActive
-            });
-
-            message(coin.symbol + ' status updated.');
-        }
-
-        await refresh();
-
-    } catch (error) {
-
-        message(error.message, true);
-
-    } finally {
-
-        table.inert = false;
-    }
-}
-
-
-// POST - Add coin
-
-el('coinForm').onsubmit = async event => {
-
-    event.preventDefault();
-
-    el('submitBtn').disabled = true;
-
-    try {
-
-        const coin = await request(
-            '',
-            'POST',
-            readCoin(false)
-        );
-
-        el('coinForm').reset();
-
-        message(coin.symbol + ' added.');
-
-        await refresh();
-
-    } catch (error) {
-
-        message(error.message, true);
-
-    } finally {
-
-        el('submitBtn').disabled = false;
-    }
-};
-
-
-// Close modal
-
-el('closeDialog').onclick = () => {
-
-    dialog.close();
-};
-
-dialog.oncancel = event => {
-
-    if (el('saveCoin').disabled) {
-        event.preventDefault();
-    }
-};
-
-
-// PUT - Edit coin
-
-editForm.onsubmit = async event => {
-
-    event.preventDefault();
-
-    if (
-        el('coinFields').disabled ||
-        el('saveCoin').disabled
-    ) {
-        return;
-    }
-
-    el('saveCoin').disabled = true;
-    el('closeDialog').disabled = true;
-
-    el('editError').textContent = '';
-
-    try {
-
-        const coin = await request(
-            '/' + editForm.dataset.id,
-            'PUT',
-            readCoin(true)
-        );
-
-        dialog.close();
-
-        message(coin.symbol + ' updated.');
-
-        await refresh();
-
-    } catch (error) {
-
-        el('editError').textContent = error.message;
-
-    } finally {
-
-        el('saveCoin').disabled = false;
-        el('closeDialog').disabled = false;
-    }
-};
-
-
-// Search
-
-el('filterQuery').oninput = () => {
-
-    clearTimeout(timer);
-
-    listRequest?.abort();
-
-    page = 1;
-
-    el('prevPage').disabled = true;
-    el('nextPage').disabled = true;
-
-    timer = setTimeout(() => {
-        fetchCoins(1);
-    }, 300);
-};
-
-
-// Filter, sorting and page size
-
-for (const id of ['filterActive', 'sortCoins', 'pageSize']) {
-
-    el(id).onchange = () => fetchCoins(1);
-}
-
-
-// Pagination
-
-el('prevPage').onclick = () => {
-    fetchCoins(page - 1);
-};
-
-el('nextPage').onclick = () => {
-    fetchCoins(page + 1);
-};
-
-
-// Reset filters
-
-el('resetFilterBtn').onclick = () => {
-
-    el('filterQuery').value = '';
-
-    el('filterActive').value = 'all';
-
-    el('sortCoins').value = '';
-
-    el('pageSize').value = '10';
-
-    message();
-
-    fetchCoins(1);
-};
-
-
-// Initial loading
-
-refresh();
+    coinDialog?.close();
+    await fetchCoins();
+    showSuccess('Coin updated.');
+  } catch (err) {
+    showEditError(`Request error: ${err.message}`);
+  }
+});
+
+filterQuery?.addEventListener('input', () => {
+  currentPage = 1;
+  renderCoins();
+});
+filterActive?.addEventListener('change', () => {
+  currentPage = 1;
+  renderCoins();
+});
+sortCoins?.addEventListener('change', () => {
+  currentPage = 1;
+  renderCoins();
+});
+pageSizeSelect?.addEventListener('change', () => {
+  currentPage = 1;
+  renderCoins();
+});
+prevPageBtn?.addEventListener('click', () => {
+  if (currentPage > 1) {
+    currentPage -= 1;
+    renderCoins();
+  }
+});
+nextPageBtn?.addEventListener('click', () => {
+  currentPage += 1;
+  renderCoins();
+});
+resetFilterBtn?.addEventListener('click', () => {
+  if (filterQuery) filterQuery.value = '';
+  if (filterActive) filterActive.value = 'all';
+  if (sortCoins) sortCoins.value = '';
+  currentPage = 1;
+  renderCoins();
+});
+
+(async function init() {
+  await fetchCategories();
+  await fetchCoins();
+})();
